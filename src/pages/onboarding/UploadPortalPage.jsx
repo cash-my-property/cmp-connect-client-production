@@ -167,6 +167,8 @@ export default function UploadPortalPage() {
       .map((doc) => {
         const applies = docApplies(doc, portalData);
         if (applies !== 'maybe') return applies ? doc : null;
+        // Optional doc (backend ne optional kiya) → "Required if..." na likho, bas (Optional) dikhao
+        if (doc.optional) return doc;
         // Pata nahi → dikhao, ginti/submit na roko (owner ke liye zaroori nahi); backend zaroorat ho to batayega
         return {
           ...doc,

@@ -51,11 +51,12 @@ export default function DocumentsStage({
     { key: 'emiratesIdBack', label: 'Emirates ID, back', hint: 'The same card, back side.', group: 'signatory' },
     { key: 'passport', label: 'Passport copy', hint: 'Photo page, in date.', group: 'signatory' },
     ...(isSignatoryNotOwner || poaConditional ? [
-      { key: 'powerOfAttorney', label: 'Power of attorney', hint: poaConditional ? 'Required if the signatory is not the owner or a listed manager.' : 'Needed because the signatory is not the owner or a listed manager.', group: 'signatory', conditional: poaConditional },
-      { key: 'ownerEmiratesIdFront', label: 'Owner Emirates ID, front', hint: poaConditional ? 'Required if the signatory is not the owner: the owner who gave the power of attorney, front side.' : 'Emirates ID of the owner who gave the power of attorney, front side.', group: 'signatory', conditional: poaConditional },
-      { key: 'ownerEmiratesIdBack', label: 'Owner Emirates ID, back', hint: poaConditional ? 'Required if the signatory is not the owner: the same card, back side.' : 'The same card, back side.', group: 'signatory', conditional: poaConditional }
+      // Backend par ye optional hain (submit nahi rokte)
+      { key: 'powerOfAttorney', label: 'Power of attorney', hint: 'If the signatory is not the owner or a listed manager.', group: 'signatory', optional: true },
+      { key: 'ownerEmiratesIdFront', label: 'Owner Emirates ID, front', hint: 'If the signatory is not the owner: the owner who gave the power of attorney, front side.', group: 'signatory', optional: true },
+      { key: 'ownerEmiratesIdBack', label: 'Owner Emirates ID, back', hint: 'The same card, back side.', group: 'signatory', optional: true }
     ] : []),
-    { key: 'subscriptionContract', label: 'Signed subscription contract', hint: 'Download it, sign and stamp it, then upload the PDF.', group: 'signatory' }
+    { key: 'subscriptionContract', label: 'Signed subscription contract', hint: 'Download it, sign and stamp it, then upload the PDF.', group: 'signatory', optional: true }
   ];
 
   // Record ke backend flags (optional) maloom hon to wahi chalen — warna frontend ki list
