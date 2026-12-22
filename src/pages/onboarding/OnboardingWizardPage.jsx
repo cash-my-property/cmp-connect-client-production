@@ -26,7 +26,8 @@ const DETAIL_FIELDS = {
   AGENCY: [...COMMON_PATHS, 'numberOfAgents'].map((p) => [p, keyOf(p)]),
   DEVELOPER: [...COMMON_PATHS, 'dldDeveloperNumber', 'firstProject.name', 'firstProject.community', 'firstProject.reraProjectNumber', 'firstProject.units', 'firstProject.expectedHandover', 'firstProject.escrowBank', 'firstProject.escrowAccountNumber'].map((p) => [p, keyOf(p)])
 };
-const LINK_USED_MESSAGE = 'This link has already been used or replaced. If you already submitted your documents, CMP is reviewing them — you’ll get an email. Need to change something? Contact CMP.';
+// Backend 404: link galat, naye link se badal gaya, ya submit ke baad band — teeno mumkin
+const LINK_USED_MESSAGE = 'This link is not valid, has been replaced by a newer one, or was closed after your documents were submitted. If you already submitted, CMP is reviewing them and will email you. Otherwise, open the link in your latest email from CMP, or contact CMP for a new one.';
 
 export default function OnboardingWizardPage() {
   const navigate = useNavigate();
@@ -44,6 +45,8 @@ export default function OnboardingWizardPage() {
   const [currentStage, setCurrentStage] = useState(paramStage >= 2 && paramStage <= 4 ? paramStage : 2);
   const [apiFeedback, setApiFeedback] = useState('');
   // Link ka masla (token nahi / istemal ho chuka / expire) → kuch save nahi hota, saaf batao
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [linkProblem, setLinkProblem] = useState(tokenParam ? '' : 'This page only works from the link in your registration email. Open that link to continue your registration.');
   // Record se aayi values (form key → value): save par sirf badli hui bhejo, khali ki hui bhi ('' → backend null)
   const loadedRef = React.useRef({});
@@ -132,6 +135,7 @@ export default function OnboardingWizardPage() {
     async function loadPortalData() {
       try {
         setIsApiLoading(true);
+        setLoadError('');
         const res = await cmpConnectApi.getPortal(token);
         if (!isMounted || !res?.data) return;
 
@@ -188,11 +192,10 @@ export default function OnboardingWizardPage() {
       } catch (err) {
         console.warn('Could not load live portal data via token:', err.message);
         // 404: submit ke baad link band ho jata hai (ya naya link aa gaya) — pakka nahi pata kaunsa, is liye dono batao
-        setLinkProblem(err?.status === 404
-          ? LINK_USED_MESSAGE
-          : err?.status === 409 || err?.status === 410
-            ? err.message
-            : 'We could not open your application right now. Please try again in a moment.');
+        // Pakki link ki problem (404/409/410) → sirf message. Network / server ki aarzi ghalti → Try again (sab band nahi)
+        if (err?.status === 404) setLinkProblem(LINK_USED_MESSAGE);
+        else if (err?.status === 409 || err?.status === 410) setLinkProblem(err.message);
+        else setLoadError('We could not load your application right now. Check your connection and try again.');
         setApiFeedback('');
       } finally {
         if (isMounted) setIsApiLoading(false);
@@ -201,7 +204,7 @@ export default function OnboardingWizardPage() {
 
     loadPortalData();
     return () => { isMounted = false; };
-  }, [token]);
+  }, [token, reloadKey]);
 
   // Handle switching account type
   const handleSwitchType = (type) => {
@@ -345,6 +348,14 @@ export default function OnboardingWizardPage() {
             {linkProblem}
           </div>
         )}
+        {!linkProblem && loadError && (
+          <div className="note" role="alert" style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <span>{loadError}</span>
+            <button type="button" className="btn btn-outline btn-sm" disabled={isApiLoading} onClick={() => setReloadKey((k) => k + 1)}>
+              {isApiLoading ? 'Loading…' : 'Try again'}
+            </button>
+          </div>
+        )}
 
         {/* API Status Feedback */}
         {apiFeedback && (
@@ -364,6 +375,13 @@ export default function OnboardingWizardPage() {
           </div>
         )}
 
+        {/* Link band (galat / submit ho chuka / expire) → sirf message; khaali form ke saath nahi */}
+        {token && linkProblem ? (
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-outline" onClick={() => navigate('/signin')}>Go to sign in</button>
+          </div>
+        ) : (
+        <>
         {/* Stepper Bar & Progress Meter */}
         <StageProgressBar
           currentStage={currentStage}
@@ -450,6 +468,8 @@ export default function OnboardingWizardPage() {
             documentsCount={Object.keys(documents).length}
             onSignOut={() => navigate('/onboarding')}
           />
+        )}
+        </>
         )}
       </div>
     </OnboardingLayout>

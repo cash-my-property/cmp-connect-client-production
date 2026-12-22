@@ -20,7 +20,12 @@ export default function DocumentsStage({
   // backend registration wali value par chalta hai, jo yahan nahi aati → dikhao, "agar owner nahi" ke saath
   const recordSaysOwner = details.signatoryIsOwnerFromRecord === true;
   const poaConditional = !isSignatoryNotOwner && !recordSaysOwner;
-  const isSubDeveloper = isDeveloper && details.developerType === 'Sub developer';
+  // NOC sirf tab jab backend ise maange: uski list mein ho, ya record ka (saved) type Sub developer ho.
+  // User ka chuna hua type save nahi hota → us par required NOC dikhana galat tha.
+  const isSubDeveloper = isDeveloper && (
+    (Array.isArray(recordDocs) && recordDocs.some((d) => d.key === 'masterDeveloperNoc'))
+    || (details.developerTypeFromRecord && details.developerType === 'Sub developer')
+  );
 
   // Filter doc items
   const companyDocDefs = [

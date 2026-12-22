@@ -230,6 +230,42 @@ export default function MemberProfilePage() {
     );
   };
 
+  // Agency BRN: PATCH /members/:id BRN nahi leta (agency par 400). BRN sirf request-verification se
+  // save hota hai (wahi compliance.brn likh kar PENDING karta hai) — is liye Save par badla hua BRN wahan bhejo.
+  const brnChanged = () => {
+    const curBrn = String(rawMember?.compliance?.brn || rawMember?.brn || '').trim();
+    const curExp = rawMember?.compliance?.brnExpiry ? String(rawMember.compliance.brnExpiry).split('T')[0] : '';
+    return formData.brn.trim() !== curBrn || (formData.brnExpiry || '') !== curExp;
+  };
+
+  const applyBrnRow = (row) => {
+    if (!row) return;
+    setRawMember((prev) => ({
+      ...(prev || {}),
+      compliance: { ...(prev?.compliance || {}), ...(row.compliance || {}) },
+      verificationStatus: row.verificationStatus ?? prev?.verificationStatus,
+      verification: row.verification ?? prev?.verification
+    }));
+    setFormData((prev) => ({
+      ...prev,
+      brn: row.compliance?.brn || prev.brn,
+      brnExpiry: row.compliance?.brnExpiry ? String(row.compliance.brnExpiry).split('T')[0] : prev.brnExpiry
+    }));
+    if (row.verificationStatus) setProfileScore(row.verificationStatus === 'VERIFIED' ? 100 : 50);
+  };
+
+  // true = BRN request bheji gayi
+  const saveBrnCore = async () => {
+    if (!isAgency || !canRequestBrn || !formData.brn.trim() || !brnChanged()) return false;
+    const res = await cmpConnectApi.requestMemberVerification(
+      targetMemberId,
+      { brn: formData.brn.trim(), brnExpiry: formData.brnExpiry || undefined },
+      authToken
+    );
+    applyBrnRow(res?.data);
+    return true;
+  };
+
   const runSave = async (fn, okText, failText) => {
     if (!targetMemberId || !canEditMember) return false;
     setIsSaving(true);
@@ -246,11 +282,27 @@ export default function MemberProfilePage() {
   };
 
   const handleSaveAccount = (e) => { e?.preventDefault(); return runSave(saveAccountCore, 'Account details updated successfully.', 'Failed to update account details.'); };
-  const handleSaveProfile = (e) => { e?.preventDefault(); return runSave(saveProfileCore, 'Public profile updated successfully.', 'Failed to update public profile.'); };
+  // Profile pehle, phir BRN — BRN fail ho to batao ke baqi save ho chuka hai
+  const saveProfileAndBrn = async () => {
+    await saveProfileCore();
+    try {
+      return await saveBrnCore();
+    } catch (err) {
+      throw new Error(`The other changes were saved, but the BRN was not updated: ${err?.message || 'verification request failed.'}`);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e?.preventDefault();
+    let brnSent = false;
+    const ok = await runSave(async () => { brnSent = await saveProfileAndBrn(); }, null, 'Failed to update public profile.');
+    if (ok) alert(brnSent ? 'Public profile updated. The new BRN was sent for verification (status: Pending review).' : 'Public profile updated successfully.');
+    return ok;
+  };
 
   const handleSaveAll = async (e) => {
     e?.preventDefault();
-    const ok = await runSave(async () => { await saveAccountCore(); await saveProfileCore(); }, null, 'Could not save the changes.');
+    const ok = await runSave(async () => { await saveAccountCore(); await saveProfileAndBrn(); }, null, 'Could not save the changes.');
     if (ok) navigate(membersBasePath); // fail par yahin raho, edits mehfooz
   };
 
@@ -260,8 +312,9 @@ export default function MemberProfilePage() {
     if (!formData.brn.trim()) { alert('Enter the BRN first.'); return; }
     setBrnRequesting(true);
     try {
-      const res = await cmpConnectApi.requestMemberVerification(targetMemberId, { brn: formData.brn, brnExpiry: formData.brnExpiry || undefined }, authToken);
-      alert(res?.message || 'Verification requested. The BRN is updated once it is checked.');
+      const res = await cmpConnectApi.requestMemberVerification(targetMemberId, { brn: formData.brn.trim(), brnExpiry: formData.brnExpiry || undefined }, authToken);
+      applyBrnRow(res?.data);
+      alert(res?.message || 'BRN saved and sent for verification (status: Pending review).');
     } catch (err) {
       alert(err?.message || 'Could not request verification.');
     } finally {
@@ -744,7 +797,9 @@ export default function MemberProfilePage() {
             </div>
             {isAgency && (
               <p className="muted" style={{ fontSize: '12.5px', margin: '8px 0 0' }}>
-                The BRN is saved only after it is verified against the DLD list.{' '}
+                {canRequestBrn
+                  ? 'Saving a new BRN or expiry sends it to CMP for verification against the DLD list (status: Pending review).'
+                  : 'The BRN is changed through a verification request.'}{' '}
                 {canRequestBrn ? (
                   <button type="button" className="btn btn-outline btn-sm" style={{ marginLeft: 6 }} onClick={handleRequestBrn} disabled={brnRequesting || !formData.brn.trim()}>
                     {brnRequesting ? 'Requesting…' : 'Request verification'}

@@ -113,7 +113,7 @@ export default function UploadPortalPage() {
           lines: [
             // Submit ke baad backend link band kar deta hai (404) — pakka nahi ke submit hua ya naya link aaya, is liye dono
             err.status === 404
-              ? 'This link has already been used or replaced. If you already submitted your documents, CMP is reviewing them — you’ll get an email. Need to change something? Contact CMP.'
+              ? 'This link is not valid, has been replaced by a newer one, or was closed after your documents were submitted. If you already submitted, CMP is reviewing them and will email you. Otherwise, open the link in your latest email from CMP, or contact CMP for a new one.'
               : err.message || 'This link could not be opened. Please try again in a moment.',
             <span key="c">
               <a href="mailto:info@cmpdubai.com">info@cmpdubai.com</a> · <a href="tel:+971502402661">+971 50 240 2661</a>

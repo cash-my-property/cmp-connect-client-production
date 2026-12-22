@@ -423,7 +423,7 @@ export default function PortfolioPage() {
     setActionLoadingId(listing.id);
     const ask = await publishCostConfirm(listing, { hasActivePlan, isPaymentOverdue, walletBalance });
     setActionLoadingId(null);
-    if (ask && !await confirmDialog({ title: 'Approve this listing?', message: ask.replace(/ Publish now\?$/, ' It goes live when you approve it.'), confirmLabel: 'Approve' })) return;
+    if (ask && !await confirmDialog({ title: 'Approve this listing?', message: ask.replace(/^Publishing(.*?) uses /, (m, where) => `Approving puts this listing live${where} and uses `).replace(/ Publish now\?$/, ''), confirmLabel: 'Approve' })) return;
     runListingAction(
       listing.id,
       () => cmpConnectApi.approveListing(listing.id, authToken),
